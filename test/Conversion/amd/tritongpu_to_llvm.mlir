@@ -679,6 +679,30 @@ module attributes {"ttg.num-ctas" = 1 : i32, "ttg.num-warps" = 1 : i32, "ttg.thr
 
 // -----
 
+// Float max/min must use floating-point ops in the intra-wave LDS reduction.
+#blocked5 = #ttg.blocked<{sizePerThread = [1], threadsPerWarp = [64], warpsPerCTA = [1], order = [0]}>
+module attributes {"ttg.num-ctas" = 1 : i32, "ttg.num-warps" = 1 : i32, "ttg.threads-per-warp" = 64 : i32} {
+  // GFX9-LABEL: atomic_lds_reduction_fmax_f32
+  tt.func @atomic_lds_reduction_fmax_f32(%arg0 : tensor<64x!tt.ptr<f32>, #blocked5>, %arg1 : tensor<64xf32, #blocked5>) {
+    // GFX9: llvm.amdgcn.ds.bpermute
+    // GFX9: llvm.intr.maxnum
+    // GFX9: llvm.atomicrmw fmax
+    %0 = tt.atomic_rmw max, relaxed, gpu, %arg0, %arg1 {allocation.offset = 0 : i32} : (tensor<64x!tt.ptr<f32>, #blocked5>, tensor<64xf32, #blocked5>) -> tensor<64xf32, #blocked5>
+    tt.return
+  }
+
+  // GFX9-LABEL: atomic_lds_reduction_fmin_f32
+  tt.func @atomic_lds_reduction_fmin_f32(%arg0 : tensor<64x!tt.ptr<f32>, #blocked5>, %arg1 : tensor<64xf32, #blocked5>) {
+    // GFX9: llvm.amdgcn.ds.bpermute
+    // GFX9: llvm.intr.minnum
+    // GFX9: llvm.atomicrmw fmin
+    %0 = tt.atomic_rmw min, relaxed, gpu, %arg0, %arg1 {allocation.offset = 0 : i32} : (tensor<64x!tt.ptr<f32>, #blocked5>, tensor<64xf32, #blocked5>) -> tensor<64xf32, #blocked5>
+    tt.return
+  }
+}
+
+// -----
+
 // CHECK-LABEL: v_dot_i8
 #blocked = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [8, 8], warpsPerCTA = [2, 2], order = [1, 0]}>
 module attributes {"ttg.target" = "hip:gfx942", "ttg.num-ctas" = 1 : i32, "ttg.num-warps" = 4 : i32, "ttg.threads-per-warp" = 64 : i32} {
