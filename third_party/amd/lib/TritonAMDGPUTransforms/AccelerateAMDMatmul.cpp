@@ -1153,14 +1153,27 @@ public:
 
     ScaleDotElemType aElemType = dotOp.getAElemType();
     ScaleDotElemType bElemType = dotOp.getBElemType();
-    auto supportsTypes = [](ScaleDotElemType elemType) {
-      return elemType == ScaleDotElemType::E2M1 ||
-             elemType == ScaleDotElemType::E4M3 ||
-             elemType == ScaleDotElemType::E5M2;
+    auto supportsTypes = [&](ScaleDotElemType elemType) {
+      return WmmaScaleIntrinsic::supportsElemType(
+          wmmaVersion,
+          scaleDotElemTypeToMLIRType(dotOp.getContext(), elemType));
     };
 
     if (!supportsTypes(aElemType) || !supportsTypes(bElemType)) {
       return rewriter.notifyMatchFailure(dotOp, "Not supported yet mxfp type");
+    }
+
+    // A missing scale is filled in below with a format that always pairs, so
+    // only a pair of given scales can be illegal.
+    if (aScale && bScale &&
+        !WmmaScaleIntrinsic::supportsScaleTypes(
+            wmmaVersion,
+            scaleDotElemTypeToMLIRType(dotOp.getContext(), aElemType),
+            aScale.getType().getElementType(),
+            scaleDotElemTypeToMLIRType(dotOp.getContext(), bElemType),
+            bScale.getType().getElementType())) {
+      return rewriter.notifyMatchFailure(
+          dotOp, "unsupported combination of operand and scale types");
     }
 
     unsigned scaleFactor = dotOp.deduceScaleFactor();

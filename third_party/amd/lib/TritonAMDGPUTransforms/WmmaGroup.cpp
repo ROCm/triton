@@ -390,6 +390,50 @@ getIntrinsicFamily(Type aElemType, Type bElemType, unsigned mDim) {
 // Wmma scale intrinsic selection
 //===----------------------------------------------------------------------===//
 
+bool WmmaScaleIntrinsic::supportsElemType(int version, Type elemType) {
+  switch (version) {
+  case 3:
+    // Narrower than the OCP F8F6F4 set the instruction encodes: the f6
+    // formats are not lowered yet.
+    return isa<Float8E4M3FNType, Float8E5M2Type, Float4E2M1FNType>(elemType);
+  default:
+    return false;
+  }
+}
+
+bool WmmaScaleIntrinsic::supportsScaleTypes(int version, Type aElemType,
+                                            Type aScaleType, Type bElemType,
+                                            Type bScaleType) {
+  if (!supportsElemType(version, aElemType) ||
+      !supportsElemType(version, bElemType))
+    return false;
+  switch (version) {
+  case 3: {
+    // Scales are f8E8M0FNU, i8 (how E8M0 is carried before it gets a float
+    // type) or f8E4M3FN. fp8 operands need an E8M0 scale; fp4 operands take
+    // either, but fp4 x fp4 needs the same scale format on both sides. This
+    // mirrors llvm::AMDGPU::isValidWMMAScaleFmtCombination, which instruction
+    // selection enforces.
+    auto isE8M0 = [](Type t) {
+      return isa<Float8E8M0FNUType>(t) || t.isInteger(8);
+    };
+    auto isE4M3 = [](Type t) { return isa<Float8E4M3FNType>(t); };
+    auto isValid = [&](Type elemType, Type scaleType) {
+      if (isa<Float4E2M1FNType>(elemType))
+        return isE8M0(scaleType) || isE4M3(scaleType);
+      return isE8M0(scaleType);
+    };
+    if (!isValid(aElemType, aScaleType) || !isValid(bElemType, bScaleType))
+      return false;
+    if (isa<Float4E2M1FNType>(aElemType) && isa<Float4E2M1FNType>(bElemType))
+      return isE8M0(aScaleType) == isE8M0(bScaleType);
+    return true;
+  }
+  default:
+    return false;
+  }
+}
+
 FailureOr<WmmaScaleIntrinsic>
 WmmaScaleIntrinsic::get(int version, unsigned mDim, unsigned nDim,
                         Type aElemType, Type bElemType, Type dElemType,
