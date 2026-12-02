@@ -52,6 +52,14 @@ struct WmmaIntrinsic {
 
 struct WmmaScaleIntrinsic {
   enum class IntrinsicFamily { F8F6F4, F4 };
+  // Whether the scaled WMMA lowering for WMMA `version` accepts `elemType` for
+  // the A or B operand. False for a version without scaled WMMA.
+  static bool supportsElemType(int version, Type elemType);
+  // Whether the scaled WMMA instructions of WMMA `version` accept this pairing
+  // of operand and block-scale element types. Operand types are also checked
+  // with supportsElemType. False for a version without scaled WMMA.
+  static bool supportsScaleTypes(int version, Type aElemType, Type aScaleType,
+                                 Type bElemType, Type bScaleType);
   static FailureOr<WmmaScaleIntrinsic> get(int version, unsigned mDim,
                                            unsigned nDim, Type aElemType,
                                            Type bElemType, Type dElemType,
