@@ -6,6 +6,14 @@
 #include "llvm/ADT/StringRef.h"
 
 namespace mlir {
+namespace triton::amdgpu {
+enum class ISAFamily;
+} // namespace triton::amdgpu
+
+// The MFMA instruction-set generation of `isaFamily`, as the `version` that
+// MfmaIntrinsic::selectFor and the mfma encoding take. 0 without MFMA.
+int getMfmaVersion(triton::amdgpu::ISAFamily isaFamily);
+
 // Returns true if the given type is an OCP FP8/FP6/FP4 type.
 inline bool isF8F6F4(mlir::Type type) {
   return llvm::isa<Float8E4M3FNType, Float8E5M2Type, Float6E3M2FNType,
