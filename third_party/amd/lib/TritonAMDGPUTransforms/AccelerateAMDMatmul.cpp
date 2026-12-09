@@ -49,6 +49,10 @@ static void copyDiscardableAttrs(Operation *from, Value to) {
     toOp->setDiscardableAttr(attr.getName(), attr.getValue());
 }
 
+} // namespace
+
+// Declared in MfmaGroup.h / WmmaGroup.h, so they live outside the anonymous
+// namespace.
 int getMfmaVersion(ISAFamily isaFamily) {
   switch (isaFamily) {
   case ISAFamily::CDNA2:
@@ -78,6 +82,8 @@ int getWmmaVersion(ISAFamily isaFamily) {
 
   return 0;
 }
+
+namespace {
 
 static bool hasAsymmetricMfmaBroadcastOperand(unsigned mDim, unsigned nDim) {
   // The MFMA lowering handles these asymmetric instruction shapes by

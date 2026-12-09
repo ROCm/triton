@@ -6,6 +6,13 @@
 #include "llvm/ADT/StringRef.h"
 
 namespace mlir {
+namespace triton::amdgpu {
+enum class ISAFamily;
+} // namespace triton::amdgpu
+
+// The WMMA instruction-set generation of `isaFamily`, as the `version` that
+// WmmaIntrinsic::selectFor and the wmma encoding take. 0 without WMMA.
+int getWmmaVersion(triton::amdgpu::ISAFamily isaFamily);
 
 struct WmmaIntrinsic {
   static FailureOr<WmmaIntrinsic>
