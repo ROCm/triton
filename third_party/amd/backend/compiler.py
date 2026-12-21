@@ -416,6 +416,12 @@ class HIPBackend(BaseBackend):
 
         llvm.optimize_module(llvm_mod, llvm.OPTIMIZE_O3, options.arch, '', [], options.enable_fp_fusion)
 
+        if options.arch.startswith("gfx11"):
+            # The pinned LLVM misclassifies scratch spills with this attribute,
+            # allowing unsafe VGPR deallocation on early exits (ROCm/triton#989).
+            # Remove this workaround once LLVM includes llvm/llvm-project#178461.
+            fns[0].remove_fn_attr("amdgpu-no-flat-scratch-init")
+
         # Architectures with architected SGPRs store the workgroup id in ttmp9 (X) and ttmp7 (Y[15:0], Z[31:16]).
         # These attributes are used to determine if Z should be masked out when loading Y. They are inferred during
         # optimize_module from calls to @llvm.amdgcn.workgroup.id.x/y/z(). We cannot rely on this because a
