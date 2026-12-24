@@ -383,3 +383,27 @@ module attributes {"ttg.num-ctas" = 1 : i32, "ttg.num-warps" = 4 : i32, "ttg.thr
     tt.return
   }
 }
+
+// -----
+
+#input = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [8, 8], warpsPerCTA = [1, 1], order = [0, 1]}>
+// CHECK-DAG: [[$ALONG_N:#.*]] = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [1, 64], warpsPerCTA = [1, 1], order = [1, 0]}>
+// CHECK-DAG: [[$ALONG_K:#.*]] = #ttg.blocked<{sizePerThread = [1, 1], threadsPerWarp = [64, 1], warpsPerCTA = [1, 1], order = [0, 1]}>
+module attributes {"ttg.num-ctas" = 1 : i32, "ttg.num-warps" = 1 : i32, ttg.target = "hip:gfx950", "ttg.threads-per-warp" = 64 : i32} {
+  // CHECK-LABEL: @coalesce_constancy
+  tt.func @coalesce_constancy(
+      %scales: tensor<128x128x!tt.ptr<bf16>, #input> {tt.constancy = dense<[32, 1]> : tensor<2xi32>},
+      %tied: tensor<128x128x!tt.ptr<bf16>, #input>,
+      %contiguous: tensor<128x128x!tt.ptr<bf16>, #input> {tt.contiguity = dense<[1, 8]> : tensor<2xi32>}) {
+    // Consecutive groups of 32 rows share a scale. Distribute columns to lanes.
+    // CHECK: tt.load {{.*}} : tensor<128x128x!tt.ptr<bf16>, [[$ALONG_N]]>
+    %0 = tt.load %scales : tensor<128x128x!tt.ptr<bf16>, #input>
+    // Equal contiguity and constancy preserve the original dimension order.
+    // CHECK: tt.load {{.*}} : tensor<128x128x!tt.ptr<bf16>, [[$ALONG_K]]>
+    %1 = tt.load %tied : tensor<128x128x!tt.ptr<bf16>, #input>
+    // An unambiguous contiguous dimension still takes precedence.
+    // CHECK: tt.load {{.*}} : tensor<128x128x!tt.ptr<bf16>, [[$ALONG_N]]>
+    %2 = tt.load %contiguous : tensor<128x128x!tt.ptr<bf16>, #input>
+    tt.return
+  }
+}

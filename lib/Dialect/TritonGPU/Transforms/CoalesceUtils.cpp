@@ -28,8 +28,7 @@ buildCoalescedEncoding(ModuleAxisInfoAnalysis &axisInfoAnalysis, Operation *op,
     llvm::dbgs() << "\n";
   });
 
-  auto contiguity = axisInfoAnalysis.getAxisInfo(ptr)->getContiguity();
-  SmallVector<unsigned> order = argSort(contiguity);
+  auto order = getOrderFromAxisInfo(*axisInfoAnalysis.getAxisInfo(ptr));
   LDBG("order=[" << triton::join(order, ", ") << "]");
 
   auto matchesShape = [&refTensorType](const Value &val) {
@@ -46,8 +45,7 @@ buildCoalescedEncoding(ModuleAxisInfoAnalysis &axisInfoAnalysis, Operation *op,
       Value val = getMemAccessPtr(use);
       if (!val || !matchesShape(val) || memAccessesSameOrder.contains(use))
         continue;
-      auto currOrder =
-          argSort(axisInfoAnalysis.getAxisInfo(val)->getContiguity());
+      auto currOrder = getOrderFromAxisInfo(*axisInfoAnalysis.getAxisInfo(val));
       if (order == currOrder) {
         LDBG("multi-root-slice: insert to memAccessesSameOrder " << *use);
         memAccessesSameOrder.insert(use);
