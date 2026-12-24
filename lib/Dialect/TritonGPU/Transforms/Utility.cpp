@@ -90,11 +90,16 @@ SmallVector<unsigned, 3> mmaVersionToInstrShape(int version,
   }
 }
 
-SmallVector<unsigned, 4> argSort(const SmallVector<int64_t> &arr) {
-  SmallVector<unsigned, 4> ret(arr.size());
+SmallVector<unsigned> getOrderFromAxisInfo(const AxisInfo &info) {
+  SmallVector<unsigned> ret(info.getRank());
   std::iota(ret.begin(), ret.end(), 0);
-  std::stable_sort(ret.begin(), ret.end(),
-                   [&](unsigned x, unsigned y) { return arr[x] > arr[y]; });
+  std::stable_sort(ret.begin(), ret.end(), [&](unsigned x, unsigned y) {
+    if (info.getContiguity(x) != info.getContiguity(y))
+      return info.getContiguity(x) > info.getContiguity(y);
+    // Map lanes along the less repetitive dimension first so that repeated
+    // pointers can be reused within a thread. Keep the original order on ties.
+    return info.getConstancy(x) < info.getConstancy(y);
+  });
   return ret;
 }
 
